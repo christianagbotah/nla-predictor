@@ -77,8 +77,19 @@ export interface SourceHealthSummary {
   machineAvailability: "supplied" | "not_supplied" | "unknown";
 }
 
+export interface SourcePermissionHistoryItem {
+  id: string;
+  dimension: PermissionDimension;
+  status: PermissionStatus;
+  evidenceRef: string | null;
+  reviewer: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
 export interface SourceDetail extends SourceHealthSummary {
   baseUrl: string | null;
+  permissionHistory: SourcePermissionHistoryItem[];
   mappings: Array<{
     id: string;
     rawGameName: string;

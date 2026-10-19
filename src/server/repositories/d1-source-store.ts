@@ -2,6 +2,8 @@ import type {
   PermissionDimension,
   PermissionStatus,
   SourceConnector,
+  SourceDetail,
+  SourceHealthSummary,
   SourceSyncRun,
 } from "../../shared/source-types";
 import type {
@@ -14,12 +16,37 @@ import type {
   SnapshotWriteResult,
   SourcePermissionSummary,
   SourceStore,
+  SourceMappingWriteInput,
+  SourceMappingWriteResult,
   SyncRunFinishInput,
   SyncRunStartInput,
 } from "./source-store";
 
 export interface D1SourceStoreOptions {
   idFactory?: () => string;
+}
+
+
+interface SourceBaseRow {
+  id: string; name: string; base_url: string | null; trust_status: SourceHealthSummary["trustStatus"];
+  connector_id: string | null; adapter_key: string | null; adapter_version: string | null; endpoint_ref: string | null;
+  enabled: number | null; connector_created_at: string | null; connector_updated_at: string | null;
+}
+interface PermissionHistoryRow {
+  id: string; source_id: string; dimension: PermissionDimension; status: PermissionStatus; evidence_ref: string | null;
+  reviewer: string | null; notes: string | null; created_at: string;
+}
+interface MappingRow {
+  id: string; raw_game_name: string; mapping_kind: "mapped" | "excluded"; canonical_game_id: string | null; reason: string | null; active: number;
+}
+interface SyncRunRow {
+  id: string; source_id: string; connector_id: string | null; mode: SourceSyncRun["mode"]; outcome: SourceSyncRun["outcome"];
+  started_at: string; finished_at: string | null; http_status: number | null; observed_rows: number; resolved_rows: number;
+  excluded_rows: number; unresolved_rows: number; invalid_rows: number; schema_fingerprint: string | null; error_summary: string | null;
+}
+interface ObservationSummaryRow {
+  coverage_start: string | null; coverage_end: string | null; resolved_count: number; excluded_count: number; unresolved_count: number;
+  invalid_count: number; correction_count: number; observation_count: number; machine_count: number;
 }
 
 interface PermissionRow {
@@ -85,6 +112,122 @@ export class D1SourceStore implements SourceStore {
     options: D1SourceStoreOptions = {},
   ) {
     this.idFactory = options.idFactory ?? (() => crypto.randomUUID());
+  }
+
+  async listSourceHealth(): Promise<SourceHealthSummary[]> {
+    const result = await this.db.prepare(`
+      SELECT s.id
+      FROM sources s
+      WHERE s.source_type <> 'synthetic'
+      ORDER BY s.name ASC
+    `).all<{ id: string }>();
+    const items: SourceHealthSummary[] = [];
+    for (const row of result.results ?? []) {
+      const detail = await this.getSourceDetail(row.id);
+      if (detail) {
+        const { baseUrl: _baseUrl, mappings: _mappings, recentSyncRuns: _runs, permissionHistory: _history, ...summary } = detail;
+        items.push(summary);
+      }
+    }
+    return items;
+  }
+
+  async getSourceDetail(sourceId: string): Promise<SourceDetail | null> {
+    const source = await this.db.prepare(`
+      SELECT s.id, s.name, s.base_url, s.trust_status,
+             sc.id AS connector_id, sc.adapter_key, sc.adapter_version, sc.endpoint_ref, sc.enabled,
+             sc.created_at AS connector_created_at, sc.updated_at AS connector_updated_at
+      FROM sources s
+      LEFT JOIN source_connectors sc ON sc.source_id = s.id
+      WHERE s.id = ?
+      LIMIT 1
+    `).bind(sourceId).first<SourceBaseRow>();
+    if (!source) return null;
+
+    const permissions = await this.getLatestPermissions(sourceId);
+    const permissionHistory = await this.getPermissionHistory(sourceId);
+    const mappingResult = await this.db.prepare(`
+      SELECT id, raw_game_name, mapping_kind, canonical_game_id, reason, active
+      FROM source_game_mappings
+      WHERE source_id = ?
+      ORDER BY raw_game_name ASC
+    `).bind(sourceId).all<MappingRow>();
+    const syncResult = await this.db.prepare(`
+      SELECT id, source_id, connector_id, mode, outcome, started_at, finished_at, http_status,
+             observed_rows, resolved_rows, excluded_rows, unresolved_rows, invalid_rows, schema_fingerprint, error_summary
+      FROM source_sync_runs
+      WHERE source_id = ?
+      ORDER BY started_at DESC, id DESC
+      LIMIT 20
+    `).bind(sourceId).all<SyncRunRow>();
+    const summary = await this.db.prepare(`
+      SELECT MIN(observed_date) AS coverage_start, MAX(observed_date) AS coverage_end,
+             SUM(CASE WHEN normalization_state = 'resolved' THEN 1 ELSE 0 END) AS resolved_count,
+             SUM(CASE WHEN normalization_state = 'excluded' THEN 1 ELSE 0 END) AS excluded_count,
+             SUM(CASE WHEN normalization_state = 'unresolved' THEN 1 ELSE 0 END) AS unresolved_count,
+             SUM(CASE WHEN normalization_state = 'invalid' THEN 1 ELSE 0 END) AS invalid_count,
+             SUM(CASE WHEN previous_observation_id IS NOT NULL THEN 1 ELSE 0 END) AS correction_count,
+             COUNT(*) AS observation_count,
+             SUM(CASE WHEN machine_numbers_json IS NOT NULL THEN 1 ELSE 0 END) AS machine_count
+      FROM source_observations
+      WHERE source_id = ?
+    `).bind(sourceId).first<ObservationSummaryRow>();
+
+    const recentSyncRuns: SourceSyncRun[] = (syncResult.results ?? []).map((row) => ({
+      id: row.id, sourceId: row.source_id, connectorId: row.connector_id, mode: row.mode, outcome: row.outcome,
+      startedAt: row.started_at, finishedAt: row.finished_at, httpStatus: row.http_status,
+      observedRows: Number(row.observed_rows), resolvedRows: Number(row.resolved_rows), excludedRows: Number(row.excluded_rows),
+      unresolvedRows: Number(row.unresolved_rows), invalidRows: Number(row.invalid_rows), schemaFingerprint: row.schema_fingerprint, errorSummary: row.error_summary,
+    }));
+    const lastProbeAt = recentSyncRuns.find((run) => run.mode === 'probe' && (run.outcome === 'success' || run.outcome === 'partial'))?.finishedAt ?? null;
+    const lastAcquisitionAt = recentSyncRuns.find((run) => run.mode === 'acquire' && (run.outcome === 'success' || run.outcome === 'partial'))?.finishedAt ?? null;
+    let consecutiveFailures = 0;
+    for (const run of recentSyncRuns) {
+      if (run.outcome !== 'failure') break;
+      consecutiveFailures += 1;
+    }
+    const observationCount = Number(summary?.observation_count ?? 0);
+    const machineCount = Number(summary?.machine_count ?? 0);
+    const connector: SourceConnector | null = source.connector_id && source.adapter_key && source.adapter_version && source.endpoint_ref
+      ? { id: source.connector_id, sourceId: source.id, adapterKey: source.adapter_key, adapterVersion: source.adapter_version, endpointRef: source.endpoint_ref, enabled: Boolean(source.enabled), createdAt: source.connector_created_at ?? undefined, updatedAt: source.connector_updated_at ?? undefined }
+      : null;
+
+    return {
+      sourceId: source.id, sourceName: source.name, trustStatus: source.trust_status, connector, permissions: permissions.statuses,
+      lastProbeAt, lastAcquisitionAt, coverageStart: summary?.coverage_start ?? null, coverageEnd: summary?.coverage_end ?? null,
+      resolvedCount: Number(summary?.resolved_count ?? 0), excludedCount: Number(summary?.excluded_count ?? 0),
+      unresolvedCount: Number(summary?.unresolved_count ?? 0), invalidCount: Number(summary?.invalid_count ?? 0),
+      correctionCandidateCount: Number(summary?.correction_count ?? 0), consecutiveFailures,
+      latestError: recentSyncRuns.find((run) => run.errorSummary)?.errorSummary ?? null,
+      schemaFingerprint: recentSyncRuns.find((run) => run.schemaFingerprint)?.schemaFingerprint ?? null,
+      schemaDrift: recentSyncRuns.some((run) => run.errorSummary?.includes('Required source field types changed') ?? false),
+      machineAvailability: observationCount === 0 ? 'unknown' : machineCount > 0 ? 'supplied' : 'not_supplied',
+      baseUrl: source.base_url, permissionHistory,
+      mappings: (mappingResult.results ?? []).map((row) => ({ id: row.id, rawGameName: row.raw_game_name, mappingKind: row.mapping_kind, canonicalGameId: row.canonical_game_id, reason: row.reason, active: Boolean(row.active) })),
+      recentSyncRuns,
+    };
+  }
+
+  async getPermissionHistory(sourceId: string): Promise<PermissionEvent[]> {
+    const result = await this.db.prepare(`
+      SELECT id, source_id, dimension, status, evidence_ref, reviewer, notes, created_at
+      FROM source_permission_events
+      WHERE source_id = ?
+      ORDER BY created_at DESC, id DESC
+    `).bind(sourceId).all<PermissionHistoryRow>();
+    return (result.results ?? []).map((row) => ({ id: row.id, sourceId: row.source_id, dimension: row.dimension, status: row.status, evidenceRef: row.evidence_ref, reviewer: row.reviewer, notes: row.notes, createdAt: row.created_at }));
+  }
+
+  async updateGameMapping(input: SourceMappingWriteInput): Promise<SourceMappingWriteResult> {
+    const id = this.idFactory();
+    await this.db.prepare(`
+      INSERT INTO source_game_mappings (id, source_id, raw_game_name, mapping_kind, canonical_game_id, reason, active, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(source_id, raw_game_name) DO UPDATE SET
+        mapping_kind = excluded.mapping_kind, canonical_game_id = excluded.canonical_game_id, reason = excluded.reason,
+        active = excluded.active, updated_at = CURRENT_TIMESTAMP
+    `).bind(id, input.sourceId, input.rawGameName, input.mappingKind, input.canonicalGameId, input.reason, input.active ? 1 : 0).run();
+    return { id, ...input };
   }
 
   async appendPermissionEvent(input: PermissionEventInput): Promise<PermissionEvent> {

@@ -3,6 +3,9 @@ import type {
   PermissionDimension,
   PermissionStatus,
   SourceConnector,
+  SourceDetail,
+  SourceHealthSummary,
+  SourceMappingKind,
   SourceSyncMode,
   SourceSyncOutcome,
   SourceSyncRun,
@@ -118,7 +121,24 @@ export interface PromotionObservation {
   hasNewerVersion: boolean;
 }
 
+export interface SourceMappingWriteInput {
+  sourceId: string;
+  rawGameName: string;
+  mappingKind: SourceMappingKind;
+  canonicalGameId: string | null;
+  reason: string | null;
+  active: boolean;
+}
+
+export interface SourceMappingWriteResult extends SourceMappingWriteInput {
+  id: string;
+}
+
 export interface SourceStore {
+  listSourceHealth(): Promise<SourceHealthSummary[]>;
+  getSourceDetail(sourceId: string): Promise<SourceDetail | null>;
+  getPermissionHistory(sourceId: string): Promise<PermissionEvent[]>;
+  updateGameMapping(input: SourceMappingWriteInput): Promise<SourceMappingWriteResult>;
   appendPermissionEvent(input: PermissionEventInput): Promise<PermissionEvent>;
   getLatestPermissions(sourceId: string): Promise<SourcePermissionSummary>;
   getConnector(sourceId: string): Promise<SourceConnector | null>;
