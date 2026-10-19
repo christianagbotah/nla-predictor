@@ -31,7 +31,7 @@ Machine numbers remain `Not supplied` when the source does not provide a separat
 
 A probe is allowed while retrieval permission is not explicitly `denied`. A probe validates transport, schema and game coverage but does not retain the upstream response as a snapshot, observation or R2 evidence object.
 
-Use **Run transient probe** from Source Health. If the source schema changes, the sync diagnostic reports the drift; no guessed records are inserted.
+Use **Run transient probe** from Source Health. If the source schema changes, the sync diagnostic reports the drift; no guessed records are inserted. Persistent actions use the **Admin actor for audited actions** field so acquisition, mapping changes and promotion staging have an append-only operator audit trail.
 
 ## 4. Record permission evidence
 
@@ -42,7 +42,7 @@ Permission decisions are append-only. Record a separate decision for each dimens
 - `redistribution` — permission to show or redistribute the records in this application;
 - `training` — permission to use the records in statistical/model-training datasets.
 
-Statuses are `unknown`, `requested`, `granted`, or `denied`. Every operational decision should include the reviewer/actor, evidence reference and notes. Do not edit old events to make the history look cleaner; append the new decision.
+Statuses are `unknown`, `requested`, `granted`, or `denied`. The server requires reviewer/actor, evidence reference and notes for admin-entered permission decisions; UI validation is not the security boundary. Do not edit old events to make the history look cleaner; append the new decision.
 
 ## 5. Acquire into quarantine
 

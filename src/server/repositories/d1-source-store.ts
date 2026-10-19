@@ -4,6 +4,7 @@ import type {
   SourceConnector,
   SourceDetail,
   SourceHealthSummary,
+  SourceAdminAuditEvent,
   SourceSyncRun,
 } from "../../shared/source-types";
 import type {
@@ -14,6 +15,8 @@ import type {
   PermissionEventInput,
   SnapshotWriteInput,
   SnapshotWriteResult,
+  SourceAdminEvent,
+  SourceAdminEventInput,
   SourcePermissionSummary,
   SourceStore,
   SourceMappingWriteInput,
@@ -47,6 +50,9 @@ interface SyncRunRow {
 interface ObservationSummaryRow {
   coverage_start: string | null; coverage_end: string | null; resolved_count: number; excluded_count: number; unresolved_count: number;
   invalid_count: number; correction_count: number; observation_count: number; machine_count: number;
+}
+interface AdminEventRow {
+  id: string; source_id: string; action: SourceAdminAuditEvent["action"]; actor: string; target_ref: string | null; details_json: string | null; created_at: string;
 }
 
 interface PermissionRow {
@@ -125,7 +131,7 @@ export class D1SourceStore implements SourceStore {
     for (const row of result.results ?? []) {
       const detail = await this.getSourceDetail(row.id);
       if (detail) {
-        const { baseUrl: _baseUrl, mappings: _mappings, recentSyncRuns: _runs, permissionHistory: _history, ...summary } = detail;
+        const { baseUrl: _baseUrl, mappings: _mappings, recentSyncRuns: _runs, permissionHistory: _history, recentAdminEvents: _adminEvents, ...summary } = detail;
         items.push(summary);
       }
     }
@@ -160,6 +166,13 @@ export class D1SourceStore implements SourceStore {
       ORDER BY started_at DESC, id DESC
       LIMIT 20
     `).bind(sourceId).all<SyncRunRow>();
+    const auditResult = await this.db.prepare(`
+      SELECT id, source_id, action, actor, target_ref, details_json, created_at
+      FROM source_admin_events
+      WHERE source_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT 20
+    `).bind(sourceId).all<AdminEventRow>();
     const summary = await this.db.prepare(`
       SELECT MIN(observed_date) AS coverage_start, MAX(observed_date) AS coverage_end,
              SUM(CASE WHEN normalization_state = 'resolved' THEN 1 ELSE 0 END) AS resolved_count,
@@ -205,6 +218,10 @@ export class D1SourceStore implements SourceStore {
       baseUrl: source.base_url, permissionHistory,
       mappings: (mappingResult.results ?? []).map((row) => ({ id: row.id, rawGameName: row.raw_game_name, mappingKind: row.mapping_kind, canonicalGameId: row.canonical_game_id, reason: row.reason, active: Boolean(row.active) })),
       recentSyncRuns,
+      recentAdminEvents: (auditResult.results ?? []).map((row) => ({
+        id: row.id, sourceId: row.source_id, action: row.action, actor: row.actor, targetRef: row.target_ref,
+        details: row.details_json ? JSON.parse(row.details_json) as Record<string, unknown> : null, createdAt: row.created_at,
+      })),
     };
   }
 
@@ -228,6 +245,20 @@ export class D1SourceStore implements SourceStore {
         active = excluded.active, updated_at = CURRENT_TIMESTAMP
     `).bind(id, input.sourceId, input.rawGameName, input.mappingKind, input.canonicalGameId, input.reason, input.active ? 1 : 0).run();
     return { id, ...input };
+  }
+
+  async appendAdminEvent(input: SourceAdminEventInput): Promise<SourceAdminEvent> {
+    const id = this.idFactory();
+    const createdAt = input.createdAt ?? new Date().toISOString();
+    const event: SourceAdminEvent = {
+      id, sourceId: input.sourceId, action: input.action, actor: input.actor,
+      targetRef: input.targetRef ?? null, details: input.details ?? null, createdAt,
+    };
+    await this.db.prepare(`
+      INSERT INTO source_admin_events (id, source_id, action, actor, target_ref, details_json, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(id, input.sourceId, input.action, input.actor, event.targetRef, event.details ? JSON.stringify(event.details) : null, createdAt).run();
+    return event;
   }
 
   async appendPermissionEvent(input: PermissionEventInput): Promise<PermissionEvent> {

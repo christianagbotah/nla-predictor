@@ -37,11 +37,11 @@ export interface AdminApi {
   listSources(): Promise<SourceHealthSummary[]>;
   getSource(id: string): Promise<SourceDetail>;
   probeSource(id: string): Promise<SourceSyncResult>;
-  acquireSource(id: string): Promise<SourceSyncResult>;
+  acquireSource(id: string, actor: string): Promise<SourceSyncResult>;
   appendPermission(id: string, input: { dimension: PermissionDimension; status: PermissionStatus; evidenceRef: string; reviewer: string; notes: string }): Promise<PermissionEvent>;
-  updateSourceMapping(id: string, rawName: string, input: { mappingKind: SourceMappingKind; canonicalGameId: string | null; reason: string | null; active: boolean }): Promise<SourceMappingWriteResult>;
+  updateSourceMapping(id: string, rawName: string, input: { mappingKind: SourceMappingKind; canonicalGameId: string | null; reason: string | null; active: boolean; actor: string }): Promise<SourceMappingWriteResult>;
   getPromotionPreview(id: string): Promise<PromotionPreview[]>;
-  promoteObservations(id: string, observationIds: string[]): Promise<PromotionStageResult>;
+  promoteObservations(id: string, observationIds: string[], actor: string): Promise<PromotionStageResult>;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -119,8 +119,8 @@ export const defaultAdminApi: AdminApi = {
     return request<SourceSyncResult>(`/api/admin/sources/${encodeURIComponent(id)}/probe`, { method: "POST" });
   },
 
-  async acquireSource(id) {
-    return request<SourceSyncResult>(`/api/admin/sources/${encodeURIComponent(id)}/acquire`, { method: "POST" });
+  async acquireSource(id, actor) {
+    return request<SourceSyncResult>(`/api/admin/sources/${encodeURIComponent(id)}/acquire`, { method: "POST", body: JSON.stringify({ actor }) });
   },
 
   async appendPermission(id, input) {
@@ -135,7 +135,7 @@ export const defaultAdminApi: AdminApi = {
     return request<PromotionPreview[]>(`/api/admin/sources/${encodeURIComponent(id)}/promotion-preview`);
   },
 
-  async promoteObservations(id, observationIds) {
-    return request<PromotionStageResult>(`/api/admin/sources/${encodeURIComponent(id)}/promote`, { method: "POST", body: JSON.stringify({ observationIds }) });
+  async promoteObservations(id, observationIds, actor) {
+    return request<PromotionStageResult>(`/api/admin/sources/${encodeURIComponent(id)}/promote`, { method: "POST", body: JSON.stringify({ observationIds, actor }) });
   },
 };

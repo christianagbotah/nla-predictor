@@ -4,6 +4,7 @@ export type SourceSyncMode = "probe" | "acquire";
 export type SourceSyncOutcome = "running" | "success" | "partial" | "failure" | "blocked";
 export type ObservationNormalizationState = "resolved" | "excluded" | "unresolved" | "invalid";
 export type SourceMappingKind = "mapped" | "excluded";
+export type SourceAdminAction = "acquisition" | "mapping_change" | "promotion";
 
 export interface SourceConnector {
   id: string;
@@ -77,6 +78,16 @@ export interface SourceHealthSummary {
   machineAvailability: "supplied" | "not_supplied" | "unknown";
 }
 
+export interface SourceAdminAuditEvent {
+  id: string;
+  sourceId: string;
+  action: SourceAdminAction;
+  actor: string;
+  targetRef: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface SourcePermissionHistoryItem {
   id: string;
   dimension: PermissionDimension;
@@ -99,6 +110,7 @@ export interface SourceDetail extends SourceHealthSummary {
     active: boolean;
   }>;
   recentSyncRuns: SourceSyncRun[];
+  recentAdminEvents: SourceAdminAuditEvent[];
 }
 
 export interface PromotionPreview {

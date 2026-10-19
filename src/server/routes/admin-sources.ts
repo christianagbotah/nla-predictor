@@ -55,8 +55,13 @@ export function createAdminSourceRoutes(options: AdminSourceRouteOptions) {
   });
 
   routes.post("/:id/acquire", async (c) => {
+    const body = await jsonBody<{ actor?: unknown }>(c.req.raw);
+    if (!body || typeof body.actor !== "string" || !body.actor.trim()) {
+      return c.json({ error: { code: "ACTOR_REQUIRED", message: "An admin actor is required for persistent acquisition." } }, 400);
+    }
     try {
       const store = options.resolveSourceStore(c.env);
+      await store.appendAdminEvent({ sourceId: c.req.param("id"), action: "acquisition", actor: body.actor.trim(), details: { mode: "acquire" } });
       const service = new SourceSyncService(store, new SourcePermissionService(store), {
         adapterResolver: (connector) => options.resolveAdapter(connector, c.env),
         evidenceStore: options.resolveEvidenceStore(c.env),
@@ -76,23 +81,28 @@ export function createAdminSourceRoutes(options: AdminSourceRouteOptions) {
       || (body.notes !== undefined && body.notes !== null && typeof body.notes !== "string")) {
       return c.json({ error: { code: "INVALID_PERMISSION_EVENT", message: "A valid permission dimension and status are required." } }, 400);
     }
+    const reviewer = typeof body.reviewer === "string" ? body.reviewer.trim() : "";
+    const evidenceRef = typeof body.evidenceRef === "string" ? body.evidenceRef.trim() : "";
+    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+    if (!reviewer || !evidenceRef || !notes) {
+      return c.json({ error: { code: "PERMISSION_EVIDENCE_REQUIRED", message: "Permission decisions require reviewer, evidence reference and notes." } }, 400);
+    }
     const event = await options.resolveSourceStore(c.env).appendPermissionEvent({
       sourceId: c.req.param("id"),
       dimension: body.dimension as PermissionDimension,
       status: body.status as PermissionStatus,
-      evidenceRef: typeof body.evidenceRef === "string" ? body.evidenceRef : null,
-      reviewer: typeof body.reviewer === "string" ? body.reviewer : null,
-      notes: typeof body.notes === "string" ? body.notes : null,
+      evidenceRef, reviewer, notes,
     });
     return c.json({ data: event });
   });
 
   routes.put("/:id/mappings/:rawName", async (c) => {
-    const body = await jsonBody<{ mappingKind?: unknown; canonicalGameId?: unknown; reason?: unknown; active?: unknown }>(c.req.raw);
+    const body = await jsonBody<{ mappingKind?: unknown; canonicalGameId?: unknown; reason?: unknown; active?: unknown; actor?: unknown }>(c.req.raw);
     if (!body || typeof body.mappingKind !== "string" || !MAPPING_KINDS.has(body.mappingKind as SourceMappingKind)
       || (body.canonicalGameId !== undefined && body.canonicalGameId !== null && typeof body.canonicalGameId !== "string")
       || (body.reason !== undefined && body.reason !== null && typeof body.reason !== "string")
-      || (body.active !== undefined && typeof body.active !== "boolean")) {
+      || (body.active !== undefined && typeof body.active !== "boolean")
+      || typeof body.actor !== "string" || !body.actor.trim()) {
       return c.json({ error: { code: "INVALID_SOURCE_MAPPING", message: "A valid mappingKind is required." } }, 400);
     }
     const mappingKind = body.mappingKind as SourceMappingKind;
@@ -100,11 +110,17 @@ export function createAdminSourceRoutes(options: AdminSourceRouteOptions) {
     if (mappingKind === "mapped" && !canonicalGameId) {
       return c.json({ error: { code: "INVALID_SOURCE_MAPPING", message: "Mapped games require canonicalGameId." } }, 400);
     }
-    const result = await options.resolveSourceStore(c.env).updateGameMapping({
-      sourceId: c.req.param("id"), rawGameName: decodeURIComponent(c.req.param("rawName")), mappingKind,
+    const store = options.resolveSourceStore(c.env);
+    const rawGameName = decodeURIComponent(c.req.param("rawName"));
+    const result = await store.updateGameMapping({
+      sourceId: c.req.param("id"), rawGameName, mappingKind,
       canonicalGameId: mappingKind === "excluded" ? null : canonicalGameId,
       reason: typeof body.reason === "string" ? body.reason : null,
       active: body.active !== false,
+    });
+    await store.appendAdminEvent({
+      sourceId: c.req.param("id"), action: "mapping_change", actor: body.actor.trim(), targetRef: rawGameName,
+      details: { mappingKind, canonicalGameId: mappingKind === "excluded" ? null : canonicalGameId, active: body.active !== false },
     });
     return c.json({ data: result });
   });
@@ -120,12 +136,19 @@ export function createAdminSourceRoutes(options: AdminSourceRouteOptions) {
   });
 
   routes.post("/:id/promote", async (c) => {
-    const body = await jsonBody<{ observationIds?: unknown }>(c.req.raw);
+    const body = await jsonBody<{ observationIds?: unknown; actor?: unknown }>(c.req.raw);
     if (!body || !Array.isArray(body.observationIds) || !body.observationIds.every((value) => typeof value === "string")) {
       return c.json({ error: { code: "INVALID_PROMOTION_REQUEST", message: "observationIds must be a string array." } }, 400);
     }
+    if (typeof body.actor !== "string" || !body.actor.trim()) {
+      return c.json({ error: { code: "ACTOR_REQUIRED", message: "An admin actor is required for promotion staging." } }, 400);
+    }
     try {
       const sourceStore = options.resolveSourceStore(c.env);
+      await sourceStore.appendAdminEvent({
+        sourceId: c.req.param("id"), action: "promotion", actor: body.actor.trim(),
+        details: { observationCount: body.observationIds.length },
+      });
       const selected = await sourceStore.getObservationsByIds(body.observationIds as string[]);
       if (selected.some((item) => item.sourceId !== c.req.param("id"))) {
         return c.json({ error: { code: "SOURCE_SCOPE_MISMATCH", message: "Selected observations must belong to the requested source." } }, 400);

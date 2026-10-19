@@ -2,6 +2,7 @@ import type {
   ObservationNormalizationState,
   PermissionDimension,
   PermissionStatus,
+  SourceAdminAction,
   SourceConnector,
   SourceDetail,
   SourceHealthSummary,
@@ -121,6 +122,25 @@ export interface PromotionObservation {
   hasNewerVersion: boolean;
 }
 
+export interface SourceAdminEventInput {
+  sourceId: string;
+  action: SourceAdminAction;
+  actor: string;
+  targetRef?: string | null;
+  details?: Record<string, unknown> | null;
+  createdAt?: string;
+}
+
+export interface SourceAdminEvent {
+  id: string;
+  sourceId: string;
+  action: SourceAdminAction;
+  actor: string;
+  targetRef: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface SourceMappingWriteInput {
   sourceId: string;
   rawGameName: string;
@@ -139,6 +159,7 @@ export interface SourceStore {
   getSourceDetail(sourceId: string): Promise<SourceDetail | null>;
   getPermissionHistory(sourceId: string): Promise<PermissionEvent[]>;
   updateGameMapping(input: SourceMappingWriteInput): Promise<SourceMappingWriteResult>;
+  appendAdminEvent(input: SourceAdminEventInput): Promise<SourceAdminEvent>;
   appendPermissionEvent(input: PermissionEventInput): Promise<PermissionEvent>;
   getLatestPermissions(sourceId: string): Promise<SourcePermissionSummary>;
   getConnector(sourceId: string): Promise<SourceConnector | null>;

@@ -4,6 +4,7 @@ import type { Env } from "../../src/server/env";
 import type { AdminStore } from "../../src/server/repositories/admin-store";
 import type { SourceStore } from "../../src/server/repositories/source-store";
 import type { SourceAdapter } from "../../src/server/source-adapters/source-adapter";
+import type { PermissionDimension, PermissionStatus } from "../../src/shared/source-types";
 import type { EvidenceStore } from "../../src/server/services/source-sync-service";
 import type { DrawRepository } from "../../src/server/repositories/draw-repository";
 
@@ -48,7 +49,8 @@ function health() {
 class FakeSourceStore {
   appended: unknown[] = [];
   mappings: unknown[] = [];
-  permissions = health().permissions;
+  audits: unknown[] = [];
+  permissions: Record<PermissionDimension, PermissionStatus> = health().permissions;
   syncRuns: Array<{ id: string; mode: "probe" | "acquire" }> = [];
 
   async listSourceHealth() { return [health()]; }
@@ -61,6 +63,7 @@ class FakeSourceStore {
   }
   async getLatestPermissions(sourceId: string) { return { sourceId, statuses: this.permissions }; }
   async updateGameMapping(input: any) { this.mappings.push(input); return { id: "mapping-1", ...input }; }
+  async appendAdminEvent(input: any) { this.audits.push(input); return { id: `audit-${this.audits.length}`, createdAt: "2026-10-19T19:00:00Z", targetRef: null, details: null, ...input }; }
   async getConnector() { return health().connector; }
   async beginSyncRun(input: any) {
     const run = { id: `run-${this.syncRuns.length + 1}`, connectorId: "connector-1", outcome: "running", finishedAt: null, httpStatus: null, observedRows: 0, resolvedRows: 0, excludedRows: 0, unresolvedRows: 0, invalidRows: 0, schemaFingerprint: null, errorSummary: null, ...input };
@@ -142,14 +145,26 @@ describe("admin source management API", () => {
     expect(probeText).toContain('"mode":"probe"');
     expect(probeText).not.toContain("RAW-SECRET-BODY");
 
-    const acquire = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/acquire", { method: "POST", headers: { cookie } }, env);
+    const acquire = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/acquire", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ actor: "admin" }) }, env);
     const acquireText = await acquire.text();
     expect(acquire.status).toBe(400);
     expect(acquireText).toContain("RETRIEVAL_NOT_GRANTED");
     expect(acquireText).not.toContain("RAW-SECRET-BODY");
   });
 
-  it("appends permission decisions and updates explicit game mappings", async () => {
+  it("rejects permission grants that omit reviewer evidence", async () => {
+    const { app, store } = appWith();
+    const cookie = await login(app);
+    const response = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/permissions", {
+      method: "POST", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ dimension: "retrieval", status: "granted" }),
+    }, env);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("PERMISSION_EVIDENCE_REQUIRED");
+    expect(store.appended).toHaveLength(0);
+  });
+
+  it("appends permission decisions and updates explicit game mappings with actor audit", async () => {
     const { app, store } = appWith();
     const cookie = await login(app);
     const permission = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/permissions", {
@@ -161,10 +176,34 @@ describe("admin source management API", () => {
 
     const mapping = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/mappings/Midweek", {
       method: "PUT", headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify({ mappingKind: "mapped", canonicalGameId: "game-mid-week", reason: "explicit source mapping", active: true }),
+      body: JSON.stringify({ mappingKind: "mapped", canonicalGameId: "game-mid-week", reason: "explicit source mapping", active: true, actor: "admin" }),
     }, env);
     expect(mapping.status).toBe(200);
     expect(store.mappings).toEqual([expect.objectContaining({ rawGameName: "Midweek", canonicalGameId: "game-mid-week" })]);
+    expect(store.audits).toContainEqual(expect.objectContaining({ action: "mapping_change", actor: "admin" }));
+  });
+
+  it("requires and audits an actor for persistent acquisition and promotion", async () => {
+    const { app, store } = appWith();
+    store.permissions = { retrieval: "granted", persistence: "granted", redistribution: "granted", training: "unknown" };
+    const cookie = await login(app);
+
+    const noActor = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/acquire", { method: "POST", headers: { cookie } }, env);
+    expect(noActor.status).toBe(400);
+    expect(await noActor.text()).toContain("ACTOR_REQUIRED");
+
+    const acquired = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/acquire", {
+      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ actor: "admin" }),
+    }, env);
+    expect(acquired.status).toBe(200);
+    expect(store.audits).toContainEqual(expect.objectContaining({ action: "acquisition", actor: "admin" }));
+
+    const promote = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/promote", {
+      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ observationIds: [], actor: "admin" }),
+    }, env);
+    expect(promote.status).toBe(400);
+    expect(await promote.text()).toContain("NO_OBSERVATIONS_SELECTED");
+    expect(store.audits).toContainEqual(expect.objectContaining({ action: "promotion", actor: "admin" }));
   });
 
   it("exposes promotion preview and rejects empty promotion selection without publishing anything", async () => {
@@ -175,7 +214,7 @@ describe("admin source management API", () => {
     expect(await preview.json()).toEqual({ data: [] });
 
     const promote = await app.request("https://preview.test/api/admin/sources/source-nla-590-candidate/promote", {
-      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ observationIds: [] }),
+      method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ observationIds: [], actor: "admin" }),
     }, env);
     expect(promote.status).toBe(400);
     expect(await promote.text()).toContain("NO_OBSERVATIONS_SELECTED");

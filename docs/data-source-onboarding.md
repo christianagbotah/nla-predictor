@@ -15,7 +15,7 @@ Source permission is recorded independently for four operations. A broad stateme
 - **Redistribution** — permission to display or redistribute source-derived records to application users.
 - **Training** — permission to use the records in statistical research/model-training datasets.
 
-Each dimension is append-only and uses `unknown`, `requested`, `granted`, or `denied`. A later decision supersedes the earlier operational state without deleting the earlier evidence. Persistent acquisition requires retrieval + persistence grants; public promotion additionally requires redistribution; any future training export additionally requires training. Stage 2 performs no training.
+Each dimension is append-only and uses `unknown`, `requested`, `granted`, or `denied`. Admin-entered decisions require a reviewer, evidence reference and notes. A later decision supersedes the earlier operational state without deleting the earlier evidence. Persistent acquisition requires retrieval + persistence grants; public promotion additionally requires redistribution; any future training export additionally requires training. Stage 2 performs no training.
 
 ## Required approval record
 

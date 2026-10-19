@@ -45,6 +45,7 @@ function detail(overrides: Partial<SourceDetail> = {}): SourceDetail {
       { id: "m2", rawGameName: "Monday Noon Rush", mappingKind: "excluded", canonicalGameId: null, reason: "outside seven-game archive", active: true },
     ],
     recentSyncRuns: [],
+    recentAdminEvents: [],
     ...overrides,
   };
 }
@@ -85,6 +86,7 @@ describe("AdminSourcesPage", () => {
       expect(within(grid).getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText(/machine numbers/i).parentElement).toHaveTextContent(/not supplied/i);
+    expect(screen.getByText(/connector state/i).parentElement).toHaveTextContent(/disabled/i);
     expect(screen.getByText(/schema drift detected/i)).toBeInTheDocument();
     expect(screen.getByText(/1 correction candidate/i)).toBeInTheDocument();
   });

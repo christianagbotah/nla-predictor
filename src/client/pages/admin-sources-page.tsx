@@ -13,6 +13,7 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [operationActor, setOperationActor] = useState("");
   const [dimension, setDimension] = useState<PermissionDimension>("retrieval");
   const [permissionStatus, setPermissionStatus] = useState<PermissionStatus>("requested");
   const [actor, setActor] = useState("");
@@ -54,7 +55,11 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
     if (!selectedId) return;
     setBusy(true); setError(null); setMessage(null);
     try {
-      const result = kind === "probe" ? await api.probeSource(selectedId) : await api.acquireSource(selectedId);
+      if (kind === "acquire" && !operationActor.trim()) {
+        setError("Admin actor is required for persistent acquisition.");
+        return;
+      }
+      const result = kind === "probe" ? await api.probeSource(selectedId) : await api.acquireSource(selectedId, operationActor.trim());
       setMessage(`${kind === "probe" ? "Probe" : "Acquisition"} finished: ${result.observedRows} observed · ${result.excludedRows} excluded · ${result.unresolvedRows} unresolved · ${result.invalidRows} invalid.`);
       await loadDetail(selectedId);
       await loadSources();
@@ -81,10 +86,11 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
 
   const saveMapping = async () => {
     if (!selectedId || !mapRawName.trim()) { setError("Raw source game name is required."); return; }
+    if (!operationActor.trim()) { setError("Admin actor is required for mapping changes."); return; }
     if (mapKind === "mapped" && !mapGameId.trim()) { setError("Canonical game ID is required for a mapped game."); return; }
     setBusy(true); setError(null);
     try {
-      await api.updateSourceMapping(selectedId, mapRawName.trim(), { mappingKind: mapKind, canonicalGameId: mapKind === "mapped" ? mapGameId.trim() : null, reason: mapReason.trim() || null, active: true });
+      await api.updateSourceMapping(selectedId, mapRawName.trim(), { mappingKind: mapKind, canonicalGameId: mapKind === "mapped" ? mapGameId.trim() : null, reason: mapReason.trim() || null, active: true, actor: operationActor.trim() });
       setMessage("Explicit source mapping saved.");
       await loadDetail(selectedId);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Mapping update failed."); }
@@ -101,9 +107,10 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
 
   const stageSelected = async () => {
     if (!selectedId || selectedObservations.length === 0) return;
+    if (!operationActor.trim()) { setError("Admin actor is required for promotion staging."); return; }
     setBusy(true); setError(null);
     try {
-      const result = await api.promoteObservations(selectedId, selectedObservations);
+      const result = await api.promoteObservations(selectedId, selectedObservations, operationActor.trim());
       setMessage(`${result.staged} observation${result.staged === 1 ? "" : "s"} staged for review; none were auto-published.`);
       setSelectedObservations([]);
       setPromotionPreview(await api.getPromotionPreview(selectedId));
@@ -135,6 +142,7 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
             <section className="admin-panel source-title-panel">
               <div><span className="eyebrow">{detail.sourceId}</span><h2>{detail.sourceName}</h2></div>
               <p>{detail.connector ? `${detail.connector.adapterKey} · adapter ${detail.connector.adapterVersion}` : "No connector configured"}</p>
+              <label className="field-stack source-actor-field"><span>Admin actor for audited actions</span><input aria-label="Source admin actor" value={operationActor} onChange={(e) => setOperationActor(e.target.value)} placeholder="Your name or admin ID" /></label>
               <div className="review-actions source-action-row">
                 <button className="primary-button" type="button" disabled={busy} onClick={() => void run("probe")}>Run transient probe</button>
                 <button className="secondary-button" type="button" disabled={busy || !canAcquire} onClick={() => void run("acquire")}>Acquire results</button>
@@ -156,6 +164,11 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
               </div>
               <div className="review-actions"><button className="primary-button" type="button" disabled={busy} onClick={() => void appendPermission()}>Append permission decision</button><button className="secondary-button" type="button" onClick={() => setHistoryOpen((value) => !value)}>{historyOpen ? "Hide permission history" : "Permission history"}</button></div>
               {historyOpen && <div className="history-list" aria-label="Permission history entries">{detail.permissionHistory.length === 0 ? <p>No permission decisions recorded.</p> : detail.permissionHistory.map((event) => <div className="history-item" key={event.id}><strong>{event.dimension} · {event.status}</strong><span>{event.reviewer ?? "Unknown actor"} · {event.createdAt}</span>{event.evidenceRef && <span>{event.evidenceRef}</span>}{event.notes && <span>{event.notes}</span>}</div>)}</div>}
+            </section>
+
+            <section className="admin-panel">
+              <div className="admin-panel__heading"><div><span className="eyebrow">Append-only operations</span><h2>Administration audit</h2></div></div>
+              <div className="history-list">{detail.recentAdminEvents.length === 0 ? <p>No audited source actions yet.</p> : detail.recentAdminEvents.map((event) => <div className="history-item" key={event.id}><strong>{event.action.replaceAll("_", " ")}</strong><span>{event.actor} · {event.createdAt}</span>{event.targetRef && <span>{event.targetRef}</span>}</div>)}</div>
             </section>
 
             <section className="admin-panel">

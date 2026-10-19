@@ -14,4 +14,5 @@ export const TABLES = {
   sourceSnapshots: "source_snapshots",
   sourceGameMappings: "source_game_mappings",
   sourceObservations: "source_observations",
+  sourceAdminEvents: "source_admin_events",
 } as const;
