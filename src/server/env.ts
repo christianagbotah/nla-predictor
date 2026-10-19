@@ -6,4 +6,6 @@ export interface Env {
   DATA_MODE: DataStatus;
   ADMIN_PREVIEW_TOKEN?: string;
   ADMIN_SESSION_SECRET?: string;
+  NLA_590_ENDPOINT?: string;
+  SOURCE_FETCH_TIMEOUT_MS?: string;
 }

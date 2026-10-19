@@ -1,4 +1,12 @@
-import type { PermissionDimension, PermissionStatus } from "../../shared/source-types";
+import type {
+  ObservationNormalizationState,
+  PermissionDimension,
+  PermissionStatus,
+  SourceConnector,
+  SourceSyncMode,
+  SourceSyncOutcome,
+  SourceSyncRun,
+} from "../../shared/source-types";
 
 export interface PermissionEventInput {
   sourceId: string;
@@ -26,7 +34,79 @@ export interface SourcePermissionSummary {
   statuses: Record<PermissionDimension, PermissionStatus>;
 }
 
+export interface SyncRunStartInput {
+  sourceId: string;
+  connectorId: string | null;
+  mode: SourceSyncMode;
+  startedAt: string;
+}
+
+export interface SyncRunFinishInput {
+  outcome: SourceSyncOutcome;
+  finishedAt: string;
+  httpStatus: number | null;
+  observedRows: number;
+  resolvedRows: number;
+  excludedRows: number;
+  unresolvedRows: number;
+  invalidRows: number;
+  schemaFingerprint: string | null;
+  errorSummary: string | null;
+}
+
+export interface SnapshotWriteInput {
+  sourceId: string;
+  syncRunId: string;
+  contentHash: string;
+  mediaType: string | null;
+  acquiredAt: string;
+  sourceRef: string | null;
+  evidenceRef: string | null;
+}
+
+export interface SnapshotWriteResult {
+  id: string;
+  evidenceRef: string | null;
+}
+
+export interface ObservationDiagnostic {
+  row: number | null;
+  code: string;
+  message: string;
+}
+
+export interface ObservationWriteInput {
+  sourceId: string;
+  syncRunId: string;
+  snapshotId: string | null;
+  sourceEventId: string | null;
+  rawGameName: string;
+  mappedGameId: string | null;
+  rawTimestamp: string | null;
+  observedDate: string | null;
+  winningNumbers: number[];
+  machineNumbers: number[] | null;
+  normalizationState: ObservationNormalizationState;
+  contentHash: string;
+  schemaFingerprint: string | null;
+  diagnostics: ObservationDiagnostic[];
+  seenAt: string;
+}
+
+export interface ObservationUpsertResult {
+  observationId: string;
+  created: boolean;
+  correctionCandidate: boolean;
+  previousObservationId?: string | null;
+}
+
 export interface SourceStore {
   appendPermissionEvent(input: PermissionEventInput): Promise<PermissionEvent>;
   getLatestPermissions(sourceId: string): Promise<SourcePermissionSummary>;
+  getConnector(sourceId: string): Promise<SourceConnector | null>;
+  beginSyncRun(input: SyncRunStartInput): Promise<SourceSyncRun>;
+  finishSyncRun(id: string, input: SyncRunFinishInput): Promise<void>;
+  getLatestSchemaFingerprint(sourceId: string): Promise<string | null>;
+  saveSnapshot(input: SnapshotWriteInput): Promise<SnapshotWriteResult>;
+  upsertObservation(input: ObservationWriteInput): Promise<ObservationUpsertResult>;
 }

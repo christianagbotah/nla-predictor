@@ -40,7 +40,7 @@ async function set(store: PermissionStore, dimension: PermissionDimension, statu
 describe("SourcePermissionService", () => {
   it("allows transient probes for unknown/requested retrieval but blocks denied retrieval", async () => {
     const store = new PermissionStore();
-    const service = new SourcePermissionService(store as SourceStore);
+    const service = new SourcePermissionService(store as unknown as SourceStore);
     await expect(service.canProbe("source-1")).resolves.toMatchObject({ allowed: true, code: "PROBE_ALLOWED" });
     await set(store, "retrieval", "requested");
     await expect(service.canProbe("source-1")).resolves.toMatchObject({ allowed: true, code: "PROBE_ALLOWED" });
@@ -50,7 +50,7 @@ describe("SourcePermissionService", () => {
 
   it("requires retrieval and persistence grants for acquisition", async () => {
     const store = new PermissionStore();
-    const service = new SourcePermissionService(store as SourceStore);
+    const service = new SourcePermissionService(store as unknown as SourceStore);
     await expect(service.canAcquire("source-1")).resolves.toMatchObject({ allowed: false, code: "RETRIEVAL_NOT_GRANTED" });
     await set(store, "retrieval", "granted");
     await expect(service.canAcquire("source-1")).resolves.toMatchObject({ allowed: false, code: "PERSISTENCE_NOT_GRANTED" });
@@ -60,7 +60,7 @@ describe("SourcePermissionService", () => {
 
   it("uses the latest permission event so granted to denied blocks subsequent operations", async () => {
     const store = new PermissionStore();
-    const service = new SourcePermissionService(store as SourceStore);
+    const service = new SourcePermissionService(store as unknown as SourceStore);
     await set(store, "retrieval", "granted");
     await set(store, "persistence", "granted");
     await expect(service.canAcquire("source-1")).resolves.toMatchObject({ allowed: true });
@@ -71,7 +71,7 @@ describe("SourcePermissionService", () => {
 
   it("requires redistribution in addition to acquisition permissions for promotion", async () => {
     const store = new PermissionStore();
-    const service = new SourcePermissionService(store as SourceStore);
+    const service = new SourcePermissionService(store as unknown as SourceStore);
     await set(store, "retrieval", "granted");
     await set(store, "persistence", "granted");
     await expect(service.canPromote("source-1")).resolves.toMatchObject({ allowed: false, code: "REDISTRIBUTION_NOT_GRANTED" });
@@ -81,7 +81,7 @@ describe("SourcePermissionService", () => {
 
   it("requires training permission in addition to persistent acquisition permissions", async () => {
     const store = new PermissionStore();
-    const service = new SourcePermissionService(store as SourceStore);
+    const service = new SourcePermissionService(store as unknown as SourceStore);
     await set(store, "retrieval", "granted");
     await set(store, "persistence", "granted");
     await expect(service.canTrain("source-1")).resolves.toMatchObject({ allowed: false, code: "TRAINING_NOT_GRANTED" });
