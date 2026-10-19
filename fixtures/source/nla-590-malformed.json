@@ -1,0 +1,11 @@
+{
+  "_fixture": "Synthetic malformed rows for parser tests.",
+  "draws": [
+    {"id": 910001, "drawType": "Monday Special", "winningNumbers": {"original": "7,18,29,44"}, "resultDate": "2026-10-19 20:00:00"},
+    {"id": 910002, "drawType": "Lucky Tuesday", "winningNumbers": {"original": "5,16,27,38,99"}, "resultDate": "2026-10-20 20:00:00"},
+    {"id": 910003, "drawType": "Midweek", "winningNumbers": {"original": "6,17,17,39,50"}, "resultDate": "2026-10-21 20:00:00"},
+    {"id": 910004, "drawType": " Midweek ", "winningNumbers": {"original": "6,17,28,39,50"}, "resultDate": "2026-10-21 20:00:00"},
+    {"id": 910005, "drawType": "Mid Week", "winningNumbers": {"original": "6,17,28,39,50"}, "resultDate": "2026-10-21 20:00:00"},
+    {"id": 910006, "drawType": "Friday Bonanza", "winningNumbers": {}, "resultDate": "not-a-date"}
+  ]
+}
