@@ -100,6 +100,24 @@ export interface ObservationUpsertResult {
   previousObservationId?: string | null;
 }
 
+
+export interface PromotionObservation {
+  id: string;
+  sourceId: string;
+  sourceEventId: string | null;
+  rawGameName: string;
+  mappedGameId: string | null;
+  rawTimestamp: string | null;
+  observedDate: string | null;
+  winningNumbers: number[];
+  machineNumbers: number[] | null;
+  normalizationState: ObservationNormalizationState;
+  evidenceRef: string | null;
+  firstSeenAt: string;
+  promotedRevisionId: string | null;
+  hasNewerVersion: boolean;
+}
+
 export interface SourceStore {
   appendPermissionEvent(input: PermissionEventInput): Promise<PermissionEvent>;
   getLatestPermissions(sourceId: string): Promise<SourcePermissionSummary>;
@@ -109,4 +127,6 @@ export interface SourceStore {
   getLatestSchemaFingerprint(sourceId: string): Promise<string | null>;
   saveSnapshot(input: SnapshotWriteInput): Promise<SnapshotWriteResult>;
   upsertObservation(input: ObservationWriteInput): Promise<ObservationUpsertResult>;
+  listPromotionObservations(sourceId: string): Promise<PromotionObservation[]>;
+  getObservationsByIds(ids: string[]): Promise<PromotionObservation[]>;
 }

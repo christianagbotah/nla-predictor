@@ -34,12 +34,12 @@ export interface StagedRevisionRef {
   revisionId: string;
 }
 
-export type ImportReviewKind = "duplicate" | "conflict";
+export type ImportReviewKind = "duplicate" | "conflict" | "validation" | "correction";
 
 export interface ImportReviewInput {
   drawId: string;
   incomingRevisionId: string;
-  publishedRevisionId: string;
+  publishedRevisionId: string | null;
   kind: ImportReviewKind;
   reason: string;
 }
@@ -99,7 +99,7 @@ export interface AdminStore {
   savePreview(preview: StoredImportPreview): Promise<void>;
   loadPreview(id: string): Promise<StoredImportPreview | null>;
   findPublished(candidate: DrawCandidate): Promise<ExistingPublishedDraw | null>;
-  stageRevision(candidate: DrawCandidate, batchId?: string): Promise<StagedRevisionRef>;
+  stageRevision(candidate: DrawCandidate, batchId?: string, sourceObservationId?: string): Promise<StagedRevisionRef>;
   createReviewItem(input: ImportReviewInput): Promise<void>;
   markBatchCommitted(batchId: string, result: ImportCommitRecord): Promise<void>;
   listReviews(): Promise<AdminReviewItem[]>;

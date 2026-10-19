@@ -142,6 +142,22 @@ describe("D1AdminStore", () => {
     expect(batch.some((statement) => statement.sql.toLowerCase().includes("insert into revision_events"))).toBe(true);
   });
 
+  it("links a promoted source observation to the pending revision in the same staging batch", async () => {
+    const db = new FakeD1();
+    db.firstResults.push(null, { id: "draw-1" }, { next_revision: 1 });
+    const ids = ["draw-1", "rev-1"];
+    const store = new D1AdminStore(db as unknown as D1Database, { idFactory: () => ids.shift() ?? "extra-id" });
+
+    const result = await store.stageRevision(candidate({ dataStatus: "trusted" }), undefined, "obs-1");
+    expect(result).toEqual({ drawId: "draw-1", revisionId: "rev-1" });
+
+    const batch = db.batches.at(-1) ?? [];
+    const promotionUpdate = batch.find((statement) => statement.sql.toLowerCase().includes("update source_observations"));
+    expect(promotionUpdate?.sql.toLowerCase()).toContain("promoted_revision_id");
+    expect(promotionUpdate?.sql.toLowerCase()).toContain("promoted_at");
+    expect(promotionUpdate?.bindings).toEqual(["rev-1", "obs-1"]);
+  });
+
   it("publishes a correction by superseding the current revision and publishing the incoming revision in one batch", async () => {
     const db = new FakeD1();
     const store = new D1AdminStore(db as unknown as D1Database);

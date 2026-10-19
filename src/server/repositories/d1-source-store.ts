@@ -6,6 +6,7 @@ import type {
 } from "../../shared/source-types";
 import type {
   ObservationUpsertResult,
+  PromotionObservation,
   ObservationWriteInput,
   PermissionEvent,
   PermissionEventInput,
@@ -42,6 +43,12 @@ interface ConnectorRow {
 interface FingerprintRow { schema_fingerprint: string }
 interface IdRow { id: string }
 interface SnapshotRow { id: string; evidence_ref: string | null }
+interface PromotionObservationRow {
+  id: string; source_id: string; source_event_id: string | null; raw_game_name: string; mapped_game_id: string | null;
+  raw_timestamp: string | null; observed_date: string | null; winning_numbers_json: string; machine_numbers_json: string | null;
+  normalization_state: PromotionObservation["normalizationState"]; evidence_ref: string | null; first_seen_at: string;
+  promoted_revision_id: string | null; has_newer_version: number;
+}
 
 const DEFAULT_STATUSES: Record<PermissionDimension, PermissionStatus> = {
   retrieval: "unknown",
@@ -49,6 +56,26 @@ const DEFAULT_STATUSES: Record<PermissionDimension, PermissionStatus> = {
   redistribution: "unknown",
   training: "unknown",
 };
+
+
+function parseNumberArray(value: string | null): number[] | null {
+  if (value === null) return null;
+  const parsed = JSON.parse(value) as unknown;
+  if (!Array.isArray(parsed) || !parsed.every((item) => typeof item === "number")) {
+    throw new Error("Stored source observation numbers are invalid.");
+  }
+  return parsed as number[];
+}
+
+function mapPromotionObservation(row: PromotionObservationRow): PromotionObservation {
+  return {
+    id: row.id, sourceId: row.source_id, sourceEventId: row.source_event_id, rawGameName: row.raw_game_name,
+    mappedGameId: row.mapped_game_id, rawTimestamp: row.raw_timestamp, observedDate: row.observed_date,
+    winningNumbers: parseNumberArray(row.winning_numbers_json) ?? [], machineNumbers: parseNumberArray(row.machine_numbers_json),
+    normalizationState: row.normalization_state, evidenceRef: row.evidence_ref, firstSeenAt: row.first_seen_at,
+    promotedRevisionId: row.promoted_revision_id, hasNewerVersion: Boolean(row.has_newer_version),
+  };
+}
 
 export class D1SourceStore implements SourceStore {
   private readonly idFactory: () => string;
@@ -207,4 +234,35 @@ export class D1SourceStore implements SourceStore {
       ...(previousObservationId ? { previousObservationId } : {}),
     };
   }
+
+  async listPromotionObservations(sourceId: string): Promise<PromotionObservation[]> {
+    const result = await this.db.prepare(`
+      SELECT so.id, so.source_id, so.source_event_id, so.raw_game_name, so.mapped_game_id, so.raw_timestamp,
+             so.observed_date, so.winning_numbers_json, so.machine_numbers_json, so.normalization_state,
+             ss.evidence_ref, so.first_seen_at, so.promoted_revision_id,
+             EXISTS(SELECT 1 FROM source_observations newer WHERE newer.previous_observation_id = so.id) AS has_newer_version
+      FROM source_observations so
+      LEFT JOIN source_snapshots ss ON ss.id = so.snapshot_id
+      WHERE so.source_id = ?
+      ORDER BY so.first_seen_at DESC, so.id DESC
+    `).bind(sourceId).all<PromotionObservationRow>();
+    return (result.results ?? []).map(mapPromotionObservation);
+  }
+
+  async getObservationsByIds(ids: string[]): Promise<PromotionObservation[]> {
+    if (ids.length === 0) return [];
+    const placeholders = ids.map(() => "?").join(", ");
+    const result = await this.db.prepare(`
+      SELECT so.id, so.source_id, so.source_event_id, so.raw_game_name, so.mapped_game_id, so.raw_timestamp,
+             so.observed_date, so.winning_numbers_json, so.machine_numbers_json, so.normalization_state,
+             ss.evidence_ref, so.first_seen_at, so.promoted_revision_id,
+             EXISTS(SELECT 1 FROM source_observations newer WHERE newer.previous_observation_id = so.id) AS has_newer_version
+      FROM source_observations so
+      LEFT JOIN source_snapshots ss ON ss.id = so.snapshot_id
+      WHERE so.id IN (${placeholders})
+      ORDER BY so.first_seen_at DESC, so.id DESC
+    `).bind(...ids).all<PromotionObservationRow>();
+    return (result.results ?? []).map(mapPromotionObservation);
+  }
+
 }

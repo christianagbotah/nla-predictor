@@ -217,7 +217,7 @@ export class D1AdminStore implements AdminStore {
     };
   }
 
-  async stageRevision(candidate: DrawCandidate, batchId?: string): Promise<StagedRevisionRef> {
+  async stageRevision(candidate: DrawCandidate, batchId?: string, sourceObservationId?: string): Promise<StagedRevisionRef> {
     let draw = await this.db
       .prepare(`
         SELECT id FROM draws
@@ -300,8 +300,19 @@ export class D1AdminStore implements AdminStore {
     statements.push(
       this.db
         .prepare("INSERT INTO revision_events (revision_id, action, actor, reason) VALUES (?, 'created', ?, ?)")
-        .bind(revisionId, "import", batchId ? `Import batch ${batchId}` : "Manual staging"),
+        .bind(revisionId, sourceObservationId ? "source-promotion" : "import", batchId ? `Import batch ${batchId}` : sourceObservationId ? `Promoted source observation ${sourceObservationId}` : "Manual staging"),
     );
+    if (sourceObservationId) {
+      statements.push(
+        this.db
+          .prepare(`
+            UPDATE source_observations
+            SET promoted_revision_id = ?, promoted_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND promoted_revision_id IS NULL
+          `)
+          .bind(revisionId, sourceObservationId),
+      );
+    }
 
     await this.db.batch(statements);
     return { drawId: draw.id, revisionId };

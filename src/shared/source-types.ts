@@ -92,6 +92,9 @@ export interface SourceDetail extends SourceHealthSummary {
 
 export interface PromotionPreview {
   observationId: string;
+  sourceEventId: string | null;
+  rawGameName: string;
+  normalizationState: ObservationNormalizationState;
   sourceId: string;
   gameId: string | null;
   drawDate: string | null;
