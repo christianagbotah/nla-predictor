@@ -7,4 +7,10 @@ describe("Vitest workspace isolation", () => {
 
     expect(exclude).toContain(".worktrees/**");
   });
+
+  it("bounds worker concurrency to the four-CPU project runner", () => {
+    const maxWorkers = (config as { test?: { maxWorkers?: number } }).test?.maxWorkers;
+
+    expect(maxWorkers).toBe(4);
+  });
 });
