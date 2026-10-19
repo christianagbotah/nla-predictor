@@ -4,6 +4,6 @@ export default defineConfig({
   test: {
     environment: "node",
     passWithNoTests: false,
-    exclude: [...configDefaults.exclude, "tests/e2e/**"],
+    exclude: [...configDefaults.exclude, "tests/e2e/**", ".worktrees/**"],
   },
 });
