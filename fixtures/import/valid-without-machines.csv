@@ -1,0 +1,2 @@
+game_slug,draw_date,draw_time,source_event_id,event_key,winning_1,winning_2,winning_3,winning_4,winning_5,machine_1,machine_2,machine_3,machine_4,machine_5,order_status,source_published_at,evidence_ref,data_status
+monday-special,2026-10-19,,sample-001,main,7,18,29,44,83,,,,,,confirmed,,,synthetic

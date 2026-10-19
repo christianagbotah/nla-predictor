@@ -23,3 +23,28 @@ export interface DrawRevisionRecord {
   evidenceRef: string | null;
   supersedesRevisionId: string | null;
 }
+
+export interface DrawCandidate {
+  operatorId: string;
+  gameId: string;
+  gameSlug: string;
+  sourceId: string;
+  sourceEventId: string | null;
+  eventKey: string;
+  drawDate: string;
+  drawTime: string | null;
+  winningNumbers: number[];
+  machineNumbers: number[] | null;
+  orderStatus: DrawOrderStatus;
+  sourcePublishedAt: string | null;
+  acquiredAt: string;
+  evidenceRef: string | null;
+  dataStatus: DataStatus;
+}
+
+export interface ValidationIssue {
+  code: string;
+  field: string;
+  message: string;
+  row?: number;
+}
