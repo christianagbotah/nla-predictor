@@ -8,4 +8,10 @@ export const TABLES = {
   importBatches: "import_batches",
   reviewItems: "review_items",
   revisionEvents: "revision_events",
+  sourceConnectors: "source_connectors",
+  sourcePermissionEvents: "source_permission_events",
+  sourceSyncRuns: "source_sync_runs",
+  sourceSnapshots: "source_snapshots",
+  sourceGameMappings: "source_game_mappings",
+  sourceObservations: "source_observations",
 } as const;
