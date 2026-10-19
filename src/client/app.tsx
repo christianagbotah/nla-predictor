@@ -5,6 +5,7 @@ import { AppNav } from "./components/app-nav";
 import { AdminImportPage } from "./pages/admin-import-page";
 import { AdminLoginPage } from "./pages/admin-login-page";
 import { AdminReviewPage } from "./pages/admin-review-page";
+import { AdminSourcesPage } from "./pages/admin-sources-page";
 import { ArchivePage } from "./pages/archive-page";
 import { ComingSoonPage } from "./pages/coming-soon-page";
 import { TodayPage } from "./pages/today-page";
@@ -53,11 +54,12 @@ export function App({ api = defaultApi, adminApi = defaultAdminApi, initialPath 
     return (
       <div className="admin-workspace">
         <nav className="admin-subnav" aria-label="Admin">
-          <button type="button" className={path !== "/admin/reviews" ? "is-active" : ""} onClick={() => navigate("/admin/imports")}>Imports</button>
+          <button type="button" className={path === "/admin/imports" ? "is-active" : ""} onClick={() => navigate("/admin/imports")}>Imports</button>
           <button type="button" className={path === "/admin/reviews" ? "is-active" : ""} onClick={() => navigate("/admin/reviews")}>Reviews</button>
+          <button type="button" className={path === "/admin/sources" ? "is-active" : ""} onClick={() => navigate("/admin/sources")}>Sources</button>
           <button type="button" onClick={() => { void adminApi.logout().finally(() => { setAdminAuthenticated(false); navigate("/admin"); }); }}>Sign out</button>
         </nav>
-        {path === "/admin/reviews" ? <AdminReviewPage api={adminApi} /> : <AdminImportPage api={adminApi} />}
+        {path === "/admin/reviews" ? <AdminReviewPage api={adminApi} /> : path === "/admin/sources" ? <AdminSourcesPage api={adminApi} /> : <AdminImportPage api={adminApi} />}
       </div>
     );
   };
@@ -71,7 +73,7 @@ export function App({ api = defaultApi, adminApi = defaultAdminApi, initialPath 
     content = <ComingSoonPage title="Analyse" />;
   } else if (path === "/my-book") {
     content = <ComingSoonPage title="My Book" />;
-  } else if (path === "/admin" || path === "/admin/imports" || path === "/admin/reviews") {
+  } else if (path === "/admin" || path === "/admin/imports" || path === "/admin/reviews" || path === "/admin/sources") {
     content = renderAdmin();
   } else {
     content = <TodayPage api={api} />;
