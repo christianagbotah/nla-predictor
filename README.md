@@ -2,7 +2,7 @@
 
 Private, mobile-first verified draw research portal for Ghana 5/90 lottery records.
 
-## Stage 1 scope
+## Stage 1 and Stage 2 scope
 
 Stage 1 is the **verified-record foundation**. It provides:
 
@@ -14,7 +14,9 @@ Stage 1 is the **verified-record foundation**. It provides:
 - Synthetic sample fixtures for development and responsive testing.
 - Mobile-first public UI and private admin console.
 
-Stage 1 **does not contain a prediction model**. It does not claim NLA endorsement, privileged NLA access, guaranteed winning numbers, or predictive accuracy. Analyse and My Book remain intentionally inactive until the verified archive and later research stages are ready.
+Stage 2 adds a private **source acquisition and quarantine** layer: source adapters, independent permission evidence, transient probes, authorized evidence retention, idempotent observations/correction detection, Source Health administration and permission-gated promotion into the existing review queue.
+
+Neither stage contains a prediction model. The app does not claim NLA endorsement, privileged NLA access, guaranteed winning numbers, or predictive accuracy. Analyse and My Book remain intentionally inactive until the verified archive and later research stages are ready.
 
 ## Data integrity rules
 
@@ -61,6 +63,7 @@ corepack enable
 pnpm install
 pnpm db:migrate:local
 DATA_MODE=synthetic pnpm seed:synthetic
+pnpm source:bootstrap
 pnpm dev
 ```
 
@@ -84,6 +87,7 @@ pnpm build
 pnpm test:e2e
 pnpm db:migrate:local
 DATA_MODE=synthetic pnpm seed:synthetic
+pnpm source:bootstrap
 ```
 
 `pnpm test:e2e` prepares local D1 automatically, seeds only synthetic fixtures, starts the local Vite/Worker runtime, and runs Chromium responsive/admin workflow checks.
@@ -102,6 +106,7 @@ Private:
 - `/admin` — preview-token sign in
 - `/admin/imports` — CSV import/validation/commit
 - `/admin/reviews` — conflict and revision review
+- `/admin/sources` — source health, permissions, mappings, probes and promotion preview
 
 Public API:
 
@@ -121,12 +126,22 @@ Private admin API:
 - `POST /api/admin/revisions/:id/publish`
 - `POST /api/admin/revisions/:id/reject`
 - `GET /api/admin/draws/:id/history`
+- `GET /api/admin/sources`
+- `GET /api/admin/sources/:id`
+- `POST /api/admin/sources/:id/probe`
+- `POST /api/admin/sources/:id/acquire`
+- `POST /api/admin/sources/:id/permissions`
+- `PUT /api/admin/sources/:id/mappings/:rawName`
+- `GET /api/admin/sources/:id/promotion-preview`
+- `POST /api/admin/sources/:id/promote`
 
 ## Real/trusted data onboarding
 
 A source must pass `docs/data-source-onboarding.md` before an adapter or import is allowed to use `data_status = 'trusted'`. Required evidence includes permission/redistribution scope, exact field definitions, machine-number provenance, correction policy, source timestamps and reconciliation samples.
 
-Until that process is complete, the private preview must remain synthetic. Do not replace missing historical records with guessed values or scrape/publish a source whose redistribution terms have not been established.
+Stage 2 may run a transient technical probe while retrieval has not been explicitly denied, but persistent acquisition requires retrieval + persistence grants. Promotion into public review additionally requires redistribution permission and an approved source. Training remains disabled and would require a separate training grant in a later stage.
+
+Until those gates are complete, do not replace missing historical records with guessed values or scrape/publish a source whose redistribution terms have not been established. See `docs/source-acquisition-operations.md`.
 
 ## Deployment boundary
 

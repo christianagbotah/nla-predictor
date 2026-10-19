@@ -32,10 +32,20 @@ export function createApp(options: AppOptions = {}) {
   const resolveSourceStore = options.sourceStore
     ? () => options.sourceStore as SourceStore
     : (env: Env) => new D1SourceStore(env.DB);
-  const resolveAdapter = options.sourceAdapterResolver ?? ((connector: SourceConnector): SourceAdapter => {
-    if (connector.adapterKey === "nla-590-results") return new Nla590ResultsAdapter({ endpoint: connector.endpointRef });
-    throw new Error("Unsupported source adapter.");
-  });
+  const resolveAdapter = options.sourceAdapterResolver
+    ? (connector: SourceConnector, _env: Env) => options.sourceAdapterResolver!(connector)
+    : (connector: SourceConnector, env: Env): SourceAdapter => {
+        if (connector.adapterKey !== "nla-590-results") throw new Error("Unsupported source adapter.");
+        const fixtureJson = env.SOURCE_E2E_FIXTURE_JSON;
+        if (fixtureJson) {
+          const fixtureFetcher: typeof fetch = async () => new Response(fixtureJson, {
+            status: 200,
+            headers: { "content-type": "application/json; charset=utf-8" },
+          });
+          return new Nla590ResultsAdapter({ endpoint: connector.endpointRef, fetcher: fixtureFetcher });
+        }
+        return new Nla590ResultsAdapter({ endpoint: connector.endpointRef });
+      };
   const resolveEvidenceStore = options.evidenceStore
     ? () => options.evidenceStore as EvidenceStore
     : (env: Env) => new R2EvidenceStore(env.EVIDENCE);

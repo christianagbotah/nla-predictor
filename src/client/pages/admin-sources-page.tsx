@@ -55,7 +55,7 @@ export function AdminSourcesPage({ api }: { api: AdminApi }) {
     setBusy(true); setError(null); setMessage(null);
     try {
       const result = kind === "probe" ? await api.probeSource(selectedId) : await api.acquireSource(selectedId);
-      setMessage(`${kind === "probe" ? "Probe" : "Acquisition"} finished: ${result.observedRows} observed, ${result.invalidRows} invalid.`);
+      setMessage(`${kind === "probe" ? "Probe" : "Acquisition"} finished: ${result.observedRows} observed · ${result.excludedRows} excluded · ${result.unresolvedRows} unresolved · ${result.invalidRows} invalid.`);
       await loadDetail(selectedId);
       await loadSources();
     } catch (reason) {

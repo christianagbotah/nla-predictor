@@ -32,7 +32,7 @@ INSERT OR IGNORE INTO games (
 );`).join("\n");
 }
 
-export function buildSourceCandidateBootstrapSql(): string {
+export function buildSourceCandidateBootstrapSql(endpoint = ENDPOINT): string {
   const mappingSql = mappings.map(([rawName, gameId]) => `
 INSERT OR IGNORE INTO source_game_mappings (
   id, source_id, raw_game_name, mapping_kind, canonical_game_id, reason, active
@@ -70,17 +70,22 @@ INSERT OR IGNORE INTO sources (
 INSERT OR IGNORE INTO source_connectors (
   id, source_id, adapter_key, adapter_version, endpoint_ref, enabled
 ) VALUES (
-  '${CONNECTOR_ID}', '${SOURCE_ID}', 'nla-590-results', '1', '${ENDPOINT}', 0
-);
+  '${CONNECTOR_ID}', '${SOURCE_ID}', 'nla-590-results', '1', ${sqlString(endpoint)}, 0
+)
+ON CONFLICT(source_id) DO UPDATE SET
+  adapter_key = excluded.adapter_key,
+  adapter_version = excluded.adapter_version,
+  endpoint_ref = excluded.endpoint_ref,
+  updated_at = CURRENT_TIMESTAMP;
 ${permissionSql}
 ${mappingSql}
 `;
 }
 
-export function bootstrapSourceCandidate(databaseName = "nla-predictor"): void {
+export function bootstrapSourceCandidate(databaseName = "nla-predictor", endpoint = ENDPOINT): void {
   const tempPath = resolve(".wrangler", `source-candidate-${process.pid}.sql`);
   mkdirSync(dirname(tempPath), { recursive: true });
-  writeFileSync(tempPath, buildSourceCandidateBootstrapSql(), "utf8");
+  writeFileSync(tempPath, buildSourceCandidateBootstrapSql(endpoint), "utf8");
   try {
     const result = spawnSync(
       "pnpm",

@@ -11,7 +11,7 @@ import { SourceSyncError, SourceSyncService, type EvidenceStore } from "../servi
 export interface AdminSourceRouteOptions {
   resolveSourceStore(env: Env): SourceStore;
   resolveAdminStore(env: Env): AdminStore;
-  resolveAdapter(connector: SourceConnector): SourceAdapter;
+  resolveAdapter(connector: SourceConnector, env: Env): SourceAdapter;
   resolveEvidenceStore(env: Env): EvidenceStore;
 }
 
@@ -45,7 +45,7 @@ export function createAdminSourceRoutes(options: AdminSourceRouteOptions) {
     try {
       const store = options.resolveSourceStore(c.env);
       const service = new SourceSyncService(store, new SourcePermissionService(store), {
-        adapterResolver: options.resolveAdapter,
+        adapterResolver: (connector) => options.resolveAdapter(connector, c.env),
         evidenceStore: options.resolveEvidenceStore(c.env),
       });
       return c.json({ data: await service.probe(c.req.param("id")) });
@@ -58,7 +58,7 @@ export function createAdminSourceRoutes(options: AdminSourceRouteOptions) {
     try {
       const store = options.resolveSourceStore(c.env);
       const service = new SourceSyncService(store, new SourcePermissionService(store), {
-        adapterResolver: options.resolveAdapter,
+        adapterResolver: (connector) => options.resolveAdapter(connector, c.env),
         evidenceStore: options.resolveEvidenceStore(c.env),
       });
       return c.json({ data: await service.acquire(c.req.param("id")) });
