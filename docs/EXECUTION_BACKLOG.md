@@ -1,0 +1,100 @@
+# NLA Predictor — execution backlog
+Last audited: 2026-11-26 UTC. Owner: project development team.
+Canonical file: main/docs/EXECUTION_BACKLOG.md. Read this before work in every session.
+Statuses: [ ] open; [x] verified; BLOCKED means dependency is documented. P0 release-blocking, P1 core product, P2 expansion. No task is complete merely because code exists.
+
+## Execution checkpoint
+- [x] B-001 Confirmed private repository, main default branch, authorized write access.
+- [x] B-002 Initial audit: main baseline 0ac903d4dae94ee136ff17ab3cd63d7ce22271ea; PR #1 head dd1ebb5731c2385e8d68e42da3478bceb981f460; stacked PR #2 head 4d205f100511de16ef616ee231bd3168cdbe38cb. Read README, package and workflow on Stage 2 and enumerated both PRs' changed files.
+- [x] B-003 Verified Actions failures: Stage 1 run 39301904170 job 118228975548; Stage 2 run 39498204452 job 118888653771. Both historical job logs returned BlobNotFound. PR descriptions report 87/7 and 142/8 unit/E2E passes respectively; these are historical claims, not current CI certification.
+- [ ] B-004 Current task: reproduce Stage 1 CI on GitHub; capture fresh logs, diagnose actual failure, patch and verify. Then review and merge Stage 1 only on green CI; retarget Stage 2 and repeat. Do not merge failed heads.
+- Next independent task if CI unavailable: review source onboarding and security policies; record exact missing permissions and deployment resources.
+- Deployment: unverified; README specifies placeholder D1 ID and synthetic mode. No production release asserted. No VPS deletion or deployment authorized by technical evidence yet.
+- Evidence links: [PR 1](https://github.com/christianagbotah/nla-predictor/pull/1), [PR 2](https://github.com/christianagbotah/nla-predictor/pull/2), [CI 1](https://github.com/christianagbotah/nla-predictor/actions/runs/39301904170), [CI 2](https://github.com/christianagbotah/nla-predictor/actions/runs/39498204452).
+
+## Operating contract
+- Work sequentially on next highest-priority unblocked item within active execution capacity; do not wait for routine approval or substitute hourly automation.
+- Each vertical slice: inspect repository and risks, implement DB/API/UI, add unit/integration/E2E tests, review secrets/security, commit, run GitHub Actions, package versioned checksum-verified runtime, deploy only after applicable release gates, smoke-test, update this checkpoint with commit/run/release URLs and results.
+- Keep VPS free of duplicate builds/worktrees. Preserve active and verified rollback, inventory before cleanup, verify recovery first. Existing Cloudflare Worker/D1 architecture retained pending verified deployment review; no unnecessary VPS migration.
+- Mark complete only with actual supporting evidence. Record blocked items with next independent action; never invent results, source permissions, model accuracy or deployment.
+- Scientific boundary: lottery draws are designed to be random. Historical analysis is exploratory, not a promise of future outcomes. No guaranteed wins, wagering automation, or unsupported accuracy claims. Missing data remains missing.
+
+## P0 — foundation and integration
+- [ ] F-01 Reproduce CI #1 with fresh logs; validate Node/pnpm/Corepack setup, lockfile, cache and package registry resolution before making changes.
+- [ ] F-02 Review PR #1 files for secrets, data leakage, migration safety, validation, authorization, public-only-published rules; fix findings.
+- [ ] F-03 Verify typecheck, unit/component, migration, build and responsive E2E on PR #1 current head; merge only green.
+- [ ] F-04 Retarget stacked PR #2 to main after #1; reconcile merge conflicts without losing stage changes.
+- [ ] F-05 Reproduce CI #2, review permission boundaries and idempotency, fix defects, run full matrix; merge only green.
+- [ ] F-06 Verify clean main CI; establish dependency review, secret scanning, pinned action policy, lockfile reproducibility, branch protections where available.
+- [ ] F-07 Add issue/PR templates and release evidence checklist, rollback protocol and changelog.
+
+## P0 — verified draw archive and database
+- [ ] D-01 Audit D1 migrations 0001–0005, constraints, unique game/date/source identities, foreign keys, transactional revision workflows and rollback/restore.
+- [ ] D-02 Confirm authoritative game names, provider aliases, schedule/timezone Africa/Accra; do not alias Sunday Special or Sunday Bonanza to Sunday Aseda without evidence.
+- [ ] D-03 Validate 5/90 values, duplicates, source ordering, draw dates, distinct winning/machine fields; test null machine values and conflicting records.
+- [ ] D-04 Verify CSV preview/commit, per-row errors, duplicate detection, corrections, review/publish/reject, provenance and immutable audit history; test unauthorized access.
+- [ ] D-05 Implement coverage/freshness metrics by game, historical date gaps and missing fields; distinguish synthetic, unverified and trusted data in all APIs/UI.
+- [ ] D-06 Add indexed date/game/number queries, pagination, bounded export and performance tests; export only permission-cleared data.
+- [ ] D-07 Verify backup, migration rehearsal, restoration, data retention and incident recovery.
+
+## P0 — source acquisition and governance
+- [ ] S-01 Inventory candidate official/provider sources and terms; confirm retrieval, storage, redistribution and separate research/training rights with documentary evidence. BLOCKED for production use until rights established.
+- [ ] S-02 Review NLA/590Mobile-compatible adapter, strict schema and mapping, timeouts, TLS/host restrictions, payload limits, malformed inputs and source drift.
+- [ ] S-03 Verify transient probes, no unauthorized retention, permitted acquisition, hashes, immutable snapshots, deduplication, corrections and quarantine.
+- [ ] S-04 Implement scheduled ingestion as a product function (not development scheduling) only for permitted sources; idempotent retries, bounded backoff, locking, freshness alerting, monitoring and replay.
+- [ ] S-05 Verify mapping/admin approval and promotion require independent rights plus approved source; keep unpublished observations out of public API.
+- [ ] S-06 Onboard authentic records, reconcile samples against independent authoritative results, record coverage and observed refresh latency. No live claims before verification.
+- [ ] S-07 Add source outage handling, audit/export controls, permission revocation, retention/purge and operational handbook.
+
+## P0 — security, privacy and operations
+- [ ] SEC-01 Replace preview-only authentication for production with individual accounts, secure session lifecycle, role-based access, least privilege and admin MFA.
+- [ ] SEC-02 Verify CSRF, XSS, injection, CORS, security headers, rate limits, brute-force protection, session expiration/revocation and audit events.
+- [ ] SEC-03 Enforce secret isolation by environment; scan history and artifacts; rotate exposed credentials if any.
+- [ ] SEC-04 Validate input/file limits and error redaction; test isolation between public/admin environments and synthetic/trusted records.
+- [ ] SEC-05 Publish privacy, terms, independent/non-endorsement notice, responsible-use and data correction policy; verify applicable Ghana requirements before launch.
+- [ ] SEC-06 Add structured logs without secrets, uptime/latency/error dashboards, alert routing and runbooks; test incident response.
+
+## P1 — public web portal and accessibility
+- [ ] W-01 Complete Today and Archive with provenance, freshness, real/synthetic labels, game/date/number filters, pagination and graceful empty/error states.
+- [ ] W-02 Design accessible responsive layout; verify touch targets, keyboard, focus, contrast, screen reader, 200% zoom, 360/390/768/1024/1440px and slow network.
+- [ ] W-03 Archive detail: separate ordered winning/machine sets, source, correction history, accessible copy and authorized export.
+- [ ] W-04 Add historical research dashboard: descriptive counts, distributions, coverage, missingness, date/game filters and methodology; avoid predictive claims.
+- [ ] W-05 Add personal archive bookmarks/research notes if needed; no betting slips or wagering integrations; secure account ownership and deletion.
+- [ ] W-06 Optimize bundle, cache, loading states, metadata and browser compatibility; test end-to-end with verified fixtures.
+
+## P1 — statistical research and model evaluation
+- [ ] R-01 Define research questions and data dictionary; assess sample sufficiency and permission for research/training.
+- [ ] R-02 Implement reproducible historical frequency, co-occurrence and distribution diagnostics with uncertainty and multiple-testing controls; explain random fluctuations.
+- [ ] R-03 Establish fair random baseline and chronological holdout; prevent future leakage and train/test overlap; compare metrics to chance, document uncertainty.
+- [ ] R-04 Version approved datasets, experiment definitions, seeds, metrics and model cards; record negative results; no fabricated accuracy.
+- [ ] R-05 Independently review evaluation, bias, stability and calibration. Do not publish actionable picks or claim a reliable edge without compelling independent evidence; default to descriptive research.
+- [ ] R-06 Build transparent methodology pages and regression tests for historical calculations; display limits and data gaps.
+
+## P1 — administration
+- [ ] A-01 Verify import/review/source health workflows, responsive tables, permissions, evidence and correction paths.
+- [ ] A-02 Add audit event search, filters, import history, failed sync diagnosis, health indicators and user/role administration.
+- [ ] A-03 Implement operational dashboards, safe retries, reconciliation and export permission gates.
+- [ ] A-04 Document daily operations, onboarding, recovery, support and accessible admin flows.
+
+## P0/P1 — GitHub-first CI, releases and deployment
+- [ ] REL-01 Verify existing runtime topology and authorized project paths read-only; do not touch unrelated apps.
+- [ ] REL-02 Decide Cloudflare production configuration based on existing architecture; obtain authorized D1/R2/Worker resources and scoped deploy credentials (BLOCKED if unavailable).
+- [ ] REL-03 Configure separate preview/staging/production, migrations and secrets. Fail closed on placeholder IDs or synthetic production mode.
+- [ ] REL-04 Build immutable release artifact from green commit on Actions; manifest, SHA256, version, dependency inventory, provenance, minimal runtime only.
+- [ ] REL-05 Staging deploy from exact artifact; run API, auth, real/synthetic separation, freshness, responsive UI and migration smoke tests.
+- [ ] REL-06 Release approval gates: green CI, security, rights, actual data verification, restore rehearsal; production deployment with rollback.
+- [ ] REL-07 Verify domain/TLS, health, application version, artifact checksum and monitoring after deployment; record URLs and rollback evidence.
+- [ ] REL-08 Audit VPS usage and remove only verified inactive recoverable project copies after preserving legitimate work and rollback. If Cloudflare-only, document no VPS runtime required.
+- [ ] REL-09 Maintain release notes, operational runbook, support and periodic restore drills.
+
+## P2 — native applications (only if product scope requires)
+- [ ] N-01 Web-first responsive delivery; assess installable PWA and read-only cached archives with explicit freshness.
+- [ ] N-02 Evaluate Android/iOS native need after web readiness; shared API/auth, accessibility, privacy, offline and sync behavior; confirm store requirements.
+- [ ] N-03 Desktop not assumed required; evaluate demand and approval before Windows/macOS implementation.
+- [ ] N-04 If approved, establish GitHub platform CI, signed packaging, store review, secure updates and device tests. No new paid services or distribution accounts without authorization.
+
+## Final certification
+- [ ] Q-01 Verify all P0 items, agreed P1 scope, defects and acceptance criteria; cross-browser/device, load, security and backup tests.
+- [ ] Q-02 User acceptance with authenticated admin and public research flows; document limitations, no guaranteed prediction.
+- [ ] Q-03 Release certificate: commit, workflow, artifact, checksums, environment, smoke results, data provenance, monitoring and rollback evidence.
+- [ ] Q-04 Update checkpoint with next actionable item and evidence even if session ends before completion.
