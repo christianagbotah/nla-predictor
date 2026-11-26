@@ -25,9 +25,21 @@ describe("admin session signing", () => {
 
   it("rejects a tampered session value", async () => {
     const value = await createAdminSessionValue(secrets.previewToken, secrets, now);
-    const tampered = `${value!.slice(0, -1)}${value!.endsWith("a") ? "b" : "a"}`;
+    const [payload, signature] = value!.split(".");
+    const tampered = `${payload}.${signature[0] === "A" ? "B" : "A"}${signature.slice(1)}`;
 
     await expect(verifyAdminSessionValue(tampered, secrets.sessionSecret, now + 1000)).resolves.toBe(false);
+  });
+
+  it("rejects an equivalent but noncanonical signature encoding", async () => {
+    const value = await createAdminSessionValue(secrets.previewToken, secrets, now);
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const last = alphabet.indexOf(value!.slice(-1));
+    // SHA-256 encodes 32 bytes in 43 characters; last two bits are unused.
+    expect(last % 4).toBe(0);
+    const alternate = `${value!.slice(0, -1)}${alphabet[last + 1]}`;
+    await expect(verifyAdminSessionValue(alternate, secrets.sessionSecret, now + 1000)).resolves.toBe(false);
+    await expect(verifyAdminSessionValue(`${value!}=`, secrets.sessionSecret, now + 1000)).resolves.toBe(false);
   });
 
   it("rejects an expired session value", async () => {
