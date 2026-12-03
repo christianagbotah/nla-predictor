@@ -1,0 +1,29 @@
+name: VPS storage policy checks
+on:
+  push:
+    paths:
+      - 'scripts/vps-storage-audit.py'
+      - 'docs/VPS_STORAGE_POLICY.md'
+      - '.github/workflows/vps-storage-policy.yml'
+  pull_request:
+    paths:
+      - 'scripts/vps-storage-audit.py'
+      - 'docs/VPS_STORAGE_POLICY.md'
+      - '.github/workflows/vps-storage-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate policy preflight
+        run: |
+          python3 scripts/vps-storage-audit.py --self-test
+          if python3 scripts/vps-storage-audit.py --apply; then
+            echo "ERROR: apply must remain disabled until certified"
+            exit 1
+          fi
+          python3 scripts/vps-storage-audit.py --dry-run
