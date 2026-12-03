@@ -36,7 +36,13 @@ def entry(path):
         st = path.lstat()
     except FileNotFoundError:
         return {"path": str(path), "exists": False}
-    if stat.S_ISLNK(st.st_mode) or path.resolve() != path:
+    except OSError as exc:
+        return {"path": str(path), "status": "blocked: cannot inspect", "errno": exc.errno}
+    try:
+        resolved = path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return {"path": str(path), "status": "blocked: cannot resolve"}
+    if stat.S_ISLNK(st.st_mode) or resolved != path:
         return {"path": str(path), "status": "protected: symbolic path"}
     if stat.S_ISDIR(st.st_mode):
         r = subprocess.run(["du", "-s", "-x", "-B1", "--", str(path)],
@@ -80,7 +86,11 @@ def self_test():
     assert classify_releases(["a","b","c"], "a","b", ["a","b","c"])["candidates"] == ["c"]
     assert classify_releases(["a","b"], "a","b", ["a","b"])["candidates"] == []
     assert classify_releases(["a","b"], "a","x", ["a","b"])["status"] == "blocked"
-    print("PASS: 7 threshold/retention assertion groups")
+    from unittest.mock import patch
+    with patch.object(Path, "lstat", side_effect=PermissionError(13, "denied")):
+        result = entry(REGISTRY)
+        assert result["status"] == "blocked: cannot inspect" and result["errno"] == 13
+    print("PASS: 8 threshold/retention/access-denial assertion groups")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
