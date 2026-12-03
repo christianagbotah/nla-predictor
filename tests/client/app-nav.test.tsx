@@ -25,6 +25,14 @@ const emptyAdminApi: AdminApi = {
   async publishRevision() { throw new Error("not used"); },
   async rejectRevision() { throw new Error("not used"); },
   async getHistory() { return []; },
+  async listSources() { return []; },
+  async getSource() { throw new Error("not used"); },
+  async probeSource() { throw new Error("not used"); },
+  async acquireSource() { throw new Error("not used"); },
+  async appendPermission() { throw new Error("not used"); },
+  async updateSourceMapping() { throw new Error("not used"); },
+  async getPromotionPreview() { return []; },
+  async promoteObservations() { throw new Error("not used"); },
 };
 
 describe("AppNav", () => {

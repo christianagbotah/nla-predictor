@@ -13,7 +13,8 @@
     "seed:synthetic": "tsx scripts/seed-synthetic.ts",
     "e2e:prepare": "tsx scripts/prepare-e2e.ts",
     "e2e:serve": "pnpm e2e:prepare && vite --host 127.0.0.1 --port 4173",
-    "db:migrate:local": "wrangler d1 migrations apply nla-predictor --local"
+    "db:migrate:local": "wrangler d1 migrations apply nla-predictor --local",
+    "source:bootstrap": "tsx scripts/bootstrap-source-candidate.ts"
   },
   "dependencies": {
     "hono": "4.13.13",

@@ -1,0 +1,14 @@
+{
+  "_fixture": "Synthetic values matching the observed 590Mobile results payload shape; not live lottery results.",
+  "draws": [
+    {"id": 900001, "drawType": "Monday Special", "winningNumbers": {"original": "7,18,29,44,83"}, "resultDate": "2026-10-19 20:00:00"},
+    {"id": 900002, "drawType": "Lucky Tuesday", "winningNumbers": {"original": "5,16,27,38,49"}, "resultDate": "2026-10-20 20:00:00"},
+    {"id": 900003, "drawType": "Midweek", "winningNumbers": {"original": "6,17,28,39,50"}, "resultDate": "2026-10-21 20:00:00"},
+    {"id": 900004, "drawType": "Fortune Thursday", "winningNumbers": {"original": "8,19,30,41,52"}, "resultDate": "2026-10-22 20:00:00"},
+    {"id": 900005, "drawType": "Friday Bonanza", "winningNumbers": {"original": "9,20,31,42,53"}, "resultDate": "2026-10-23 20:00:00"},
+    {"id": 900006, "drawType": "National Weekly", "winningNumbers": {"original": "10,21,32,43,54"}, "resultDate": "2026-10-24 20:00:00"},
+    {"id": 900007, "drawType": "Sunday Aseda", "winningNumbers": {"original": "11,22,33,45,56"}, "resultDate": "2026-10-25 18:00:00"},
+    {"id": 900008, "drawType": "Monday Noon Rush", "winningNumbers": {"original": "12,23,34,46,57"}, "resultDate": "2026-10-19 14:00:00"},
+    {"id": 900009, "drawType": "Unmapped Demo Draw", "winningNumbers": {"original": "13,24,35,47,58"}, "resultDate": "2026-10-19 16:00:00"}
+  ]
+}

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { DataStatus } from "../../shared/draw-types";
 import { createAdminSessionValue, verifyAdminSessionValue } from "../auth/admin-session";
+import { createAdminSourceRoutes, type AdminSourceRouteOptions } from "./admin-sources";
 import type { Env } from "../env";
 import type { AdminStore } from "../repositories/admin-store";
 import { ImportService } from "../services/import-service";
@@ -43,7 +44,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Request could not be completed.";
 }
 
-export function createAdminRoutes(resolveStore: AdminStoreResolver) {
+export function createAdminRoutes(resolveStore: AdminStoreResolver, sourceOptions?: AdminSourceRouteOptions) {
   const routes = new Hono<{ Bindings: Env }>();
 
   routes.post("/session", async (c) => {
@@ -170,6 +171,7 @@ export function createAdminRoutes(resolveStore: AdminStoreResolver) {
     }
   });
 
+  if (sourceOptions) protectedRoutes.route("/sources", createAdminSourceRoutes(sourceOptions));
   routes.route("/", protectedRoutes);
   return routes;
 }

@@ -6,6 +6,17 @@ This policy controls when an NLA Predictor source may be treated as `trusted`. I
 
 No source is trusted merely because its numbers look plausible, match a paper archive, appear on social media, or agree with another unverified source.
 
+## Permission dimensions
+
+Source permission is recorded independently for four operations. A broad statement that data is "public" is not treated as a grant for every operation.
+
+- **Retrieval** — permission to fetch/access the source.
+- **Persistence** — permission to retain normalized records and source evidence.
+- **Redistribution** — permission to display or redistribute source-derived records to application users.
+- **Training** — permission to use the records in statistical research/model-training datasets.
+
+Each dimension is append-only and uses `unknown`, `requested`, `granted`, or `denied`. Admin-entered decisions require a reviewer, evidence reference and notes. A later decision supersedes the earlier operational state without deleting the earlier evidence. Persistent acquisition requires retrieval + persistence grants; public promotion additionally requires redistribution; any future training export additionally requires training. Stage 2 performs no training.
+
 ## Required approval record
 
 Before enabling trusted imports, record all of the following for the source:
